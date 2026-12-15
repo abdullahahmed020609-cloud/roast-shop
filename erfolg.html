@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bestellung – ROAST</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="assets/img/favicon.png">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<header class="top"><div class="wrap nav"><a class="brand" href="index.html"><img src="assets/img/favicon.png" alt=""><span>ROAST</span></a></div></header>
+<main class="page center" id="box">
+  <p data-i18n="ok.check">Wir prüfen deine Zahlung …</p>
+</main>
+<script type="module">
+import { T, getLang, applyI18n } from "./assets/js/i18n.js";
+import { WEB3FORMS_KEY, SESSION_ENDPOINT } from "./assets/js/config.js";
+import { SHOP } from "./shared/products.js";
+const lang = getLang(); const t = (k) => T[lang][k];
+applyI18n(lang);
+const box = document.getElementById("box");
+const id = new URLSearchParams(location.search).get("session_id");
+const mailLink = `<a href="mailto:${SHOP.orderEmail}">${SHOP.orderEmail}</a>`;
+
+function fail() {
+  box.innerHTML = `<h1>ROAST</h1><p>${t("ok.fail")} ${mailLink}.</p><a class="btn btn-primary" href="index.html">${t("ok.home")}</a>`;
+}
+
+try {
+  const r = await fetch(`${SESSION_ENDPOINT}?id=${encodeURIComponent(id || "")}`);
+  const s = await r.json();
+  if (!r.ok || !s.paid) throw new Error("not paid");
+
+  // Warenkorb leeren
+  try { localStorage.removeItem("roast_cart_v1"); } catch (e) {}
+
+  // Einmalig: Zahlungsbestätigung an ROAST mailen
+  const flag = "roast_paid_mail_" + id;
+  let last = null;
+  try { last = JSON.parse(localStorage.getItem("roast_last_order") || "null"); } catch (e) {}
+  if (WEB3FORMS_KEY && !localStorage.getItem(flag)) {
+    try {
+      await fetch("https://api.web3forms.com/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({
+          access_key: WEB3FORMS_KEY,
+          subject: `BEZAHLT ✓ Bestellung ${s.orderId} – CHF ${s.total.toFixed(2)}`,
+          from_name: "ROAST Website",
+          replyto: last?.email,
+          Bestellung: `Zahlung über Stripe bestätigt.\nBestellnummer: ${s.orderId}\nBetrag: CHF ${s.total.toFixed(2)}\nStripe-Session: ${id}\n\n${last && last.id === s.orderId ? last.text : ""}`,
+        }),
+      });
+      localStorage.setItem(flag, "1");
+    } catch (e) { /* Stripe benachrichtigt zusätzlich per E-Mail */ }
+  }
+
+  box.innerHTML = `<div class="status-ic">✓</div><h1>${t("ok.title")}</h1><p>${t("ok.text")}</p>
+    <p><b>${t("co.order")}:</b> ${s.orderId}<br><b>Total:</b> CHF ${s.total.toFixed(2)}</p>
+    <a class="btn btn-primary" href="index.html">${t("ok.home")}</a>`;
+} catch (e) { fail(); }
+</script>
+</body>
+</html>
