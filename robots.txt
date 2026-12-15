@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Disallow: /erfolg.html
+Sitemap: https://roast-cafe.github.io/roast-shop/sitemap.xml

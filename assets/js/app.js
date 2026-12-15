@@ -1,4 +1,4 @@
-import { SHOP, VARIANTS, COFFEES, sku, findItem, MAX_QTY_PER_ITEM } from "../../shared/products.js";
+import { SHOP, VARIANTS, COFFEES, sku, findItem, MAX_QTY_PER_ITEM, shippingFor } from "../../shared/products.js";
 import { T, getLang, setLang, applyI18n } from "./i18n.js";
 import { WEB3FORMS_KEY, CHECKOUT_ENDPOINT } from "./config.js";
 
@@ -10,8 +10,14 @@ const chf = (n) => "CHF " + n.toFixed(2);
 const imgFor = (coffeeId, variant) => `assets/img/products/${coffeeId}-${variant.img}.webp`;
 const variantLabel = (v) => (v.type === "kapseln" ? (lang === "fr" ? "20 capsules" : "20 Kapseln") : `${t("type." + v.type)} · ${v.size}`);
 
+const round2 = (x) => (Math.round(x * 100 + 1e-6) / 100).toFixed(2);
+const unitPrice = (price, v) => v.pieces
+  ? `CHF ${round2(price / v.pieces)} / ${t("unit.cap")}`
+  : `CHF ${round2(price / v.grams * 1000)} / ${t("unit.kg")}`;
+
 // ---------------- Cart (localStorage) ----------------
 const CART_KEY = "roast_cart_v1";
+const overlay = $("#overlay"), drawer = $("#drawer"), modal = $("#checkout");
 let cart = {};
 try { cart = JSON.parse(localStorage.getItem(CART_KEY) || "{}") || {}; } catch (e) { cart = {}; }
 for (const k of Object.keys(cart)) if (!findItem(k)) delete cart[k];
@@ -45,6 +51,7 @@ function renderProducts() {
         <h3>${c.name}</h3>
         <p class="desc">${t("coffee." + c.id)}</p>
         <div class="price"><span data-price></span><small>${t("shop.from")} ${chf(minP)}</small></div>
+        <span class="unit" data-unit></span>
         <p class="opt-label">${t("shop.form")}</p>
         <div class="chips" data-types>
           ${["bohnen", "gemahlen", "kapseln"].map((ty) => `<button type="button" class="chip" data-type="${ty}">${t("type." + ty)}</button>`).join("")}
@@ -71,6 +78,7 @@ function renderProducts() {
       $("[data-sizewrap]", el).hidden = st.type === "kapseln";
       $("[data-capsnote]", el).textContent = st.type === "kapseln" ? t("shop.capsNote") : "";
       $("[data-price]", el).textContent = chf(c.prices[v.id]);
+      $("[data-unit]", el).textContent = unitPrice(c.prices[v.id], v);
       const img = $(".pic img", el);
       img.src = imgFor(c.id, v);
       img.alt = `${c.name} – ${variantLabel(v)}`;
@@ -133,6 +141,10 @@ function renderCart() {
   $("#cartFoot").hidden = !lines.length;
   $("#cartSubtotal").textContent = chf(subtotal());
   $("#cartShipHint").textContent = `+ ${t("co.shipping")} ${chf(SHOP.shippingFee)} · ${t("co.pickup")}: ${t("co.free")}`;
+  $("#cartFree").textContent = freeText();
+  const sticky = $("#stickyCart");
+  sticky.hidden = !lines.length || drawer.classList.contains("on") || modal.classList.contains("on");
+  $("#stickyInfo").textContent = `${n} · ${chf(subtotal())}`;
   if ($("#checkout").classList.contains("on") && !orderDone) renderCheckout();
 }
 $("#cartItems").addEventListener("click", (e) => {
@@ -142,9 +154,13 @@ $("#cartItems").addEventListener("click", (e) => {
   if (b.dataset.rm) setQty(b.dataset.rm, 0);
 });
 
-const overlay = $("#overlay"), drawer = $("#drawer"), modal = $("#checkout");
-function openCart() { drawer.classList.add("on"); overlay.classList.add("on"); }
-function closeAll() { if (orderDone) { location.href = location.pathname; return; } drawer.classList.remove("on"); modal.classList.remove("on"); overlay.classList.remove("on"); document.body.style.overflow = ""; }
+function freeText() {
+  if (SHOP.freeShippingFrom == null) return "";
+  const left = SHOP.freeShippingFrom - subtotal();
+  return left > 0 ? t("free.left").replace("{x}", chf(left)) : t("free.ok");
+}
+function openCart() { drawer.classList.add("on"); overlay.classList.add("on"); $("#stickyCart").hidden = true; }
+function closeAll() { if (orderDone) { location.href = location.pathname; return; } drawer.classList.remove("on"); modal.classList.remove("on"); overlay.classList.remove("on"); document.body.style.overflow = ""; renderCart(); }
 $("#openCart").addEventListener("click", openCart);
 overlay.addEventListener("click", closeAll);
 document.addEventListener("click", (e) => { if (e.target.closest("[data-close]")) closeAll(); });
@@ -154,7 +170,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeAll()
 const form = $("#coForm");
 const delivery = () => form.delivery.value;
 const payment = () => form.payment.value;
-const shippingCost = () => (delivery() === "ship" ? SHOP.shippingFee : 0);
+const shippingCost = () => shippingFor(subtotal(), delivery());
 
 function renderCheckout() {
   const lines = cartLines();
@@ -171,7 +187,12 @@ function renderCheckout() {
   $("#payCash").classList.toggle("disabled", !pickup);
   if (!pickup && payment() === "cash") form.payment.value = "online";
   $("#coSubmit").textContent = payment() === "cash" ? t("co.submit.cash") : t("co.submit.online");
+  $("#coFree").textContent = delivery() === "ship" ? freeText() : "";
+  $("#coPromo").hidden = payment() !== "online";
+  $("#giftWrap").hidden = !form.gift.checked;
+  $("#stickyCart").hidden = true;
 }
+$("#stickyBtn").addEventListener("click", openCart);
 $("#toCheckout").addEventListener("click", () => {
   drawer.classList.remove("on");
   modal.classList.add("on");
@@ -208,6 +229,7 @@ function orderText(o) {
     `Telefon: ${o.customer.phone}`,
     o.delivery === "ship" ? `Adresse: ${o.customer.street}, ${o.customer.zip} ${o.customer.city}` : "",
     o.customer.note ? `Bemerkung: ${o.customer.note}` : "",
+    o.customer.gift ? `GESCHENK: ja – keine Preise beilegen${o.customer.giftmsg ? ` · Grusstext: ${o.customer.giftmsg}` : ""}` : "",
     `Sprache: ${o.lang.toUpperCase()}`,
   ].filter((x) => x !== "").join("\n");
 }
@@ -237,7 +259,7 @@ form.addEventListener("submit", async (e) => {
   const o = {
     id: orderId(), lang, delivery: delivery(), payment: payment(), lines,
     subtotal: subtotal(), shipping: shippingCost(), total: subtotal() + shippingCost(),
-    customer: { firstname: fd.firstname.trim(), lastname: fd.lastname.trim(), email: fd.email.trim(), phone: fd.phone.trim(), street: (fd.street || "").trim(), zip: (fd.zip || "").trim(), city: (fd.city || "").trim(), note: (fd.note || "").trim() },
+    customer: { firstname: fd.firstname.trim(), lastname: fd.lastname.trim(), email: fd.email.trim(), phone: fd.phone.trim(), street: (fd.street || "").trim(), zip: (fd.zip || "").trim(), city: (fd.city || "").trim(), note: (fd.note || "").trim(), gift: !!fd.gift, giftmsg: (fd.giftmsg || "").trim() },
   };
   const btn = $("#coSubmit");
   btn.disabled = true;
@@ -304,26 +326,83 @@ $("#contactForm").addEventListener("submit", async (e) => {
 
 // ---------------- UI helpers ----------------
 let toastTimer;
-function toast(text) {
+function toast(text, withBtn = true) {
   const el = $("#toast");
-  el.textContent = text;
+  $("#toastText").textContent = text;
+  $("#toastBtn").hidden = !withBtn;
   el.classList.add("on");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove("on"), 2200);
+  toastTimer = setTimeout(() => el.classList.remove("on"), 3200);
+  const cb = $("#openCart");
+  cb.classList.remove("bump"); void cb.offsetWidth; cb.classList.add("bump");
 }
+$("#toastBtn").addEventListener("click", () => { $("#toast").classList.remove("on"); openCart(); });
 $("#burger").addEventListener("click", () => $("#menu").classList.toggle("open"));
 $$("#menu a").forEach((a) => a.addEventListener("click", () => $("#menu").classList.remove("open")));
 $$("[data-lang-btn]").forEach((b) => b.addEventListener("click", () => { lang = b.dataset.langBtn; setLang(lang); renderAll(); }));
 $("#year").textContent = new Date().getFullYear();
 
+// ---------------- Kaffee-Finder ----------------
+$$(".fopt").forEach((b) => b.addEventListener("click", () => {
+  const type = b.dataset.machine;
+  $$(".fopt").forEach((x) => x.classList.toggle("on", x === b));
+  for (const c of COFFEES) { state[c.id] ||= { type, size: "250", qty: 1 }; state[c.id].type = type; }
+  renderProducts();
+  $("#finderRes").textContent = t("finder.res." + type);
+  $("#products").scrollIntoView({ behavior: "smooth", block: "start" });
+}));
+
+// ---------------- Probierset ----------------
+let setType = "bohnen-250";
+function renderSet() {
+  const opts = ["bohnen-250", "gemahlen-250", "kapseln-20"];
+  $("#setTypes").innerHTML = opts.map((id) => {
+    const v = VARIANTS.find((x) => x.id === id);
+    return `<button type="button" class="chip ${id === setType ? "on" : ""}" data-set="${id}">${variantLabel(v)}</button>`;
+  }).join("");
+  const sum = COFFEES.reduce((a, c) => a + c.prices[setType], 0);
+  $("#setPrice").textContent = chf(sum);
+}
+$("#setTypes").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-set]");
+  if (b) { setType = b.dataset.set; renderSet(); }
+});
+$("#setAdd").addEventListener("click", () => {
+  for (const c of COFFEES) cart[sku(c.id, setType)] = Math.min(MAX_QTY_PER_ITEM, (cart[sku(c.id, setType)] || 0) + 1);
+  saveCart();
+  toast(`${t("set.added")} · ${variantLabel(VARIANTS.find((x) => x.id === setType))}`);
+});
+
+// ---------------- Newsletter ----------------
+$("#newsForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  if (f.botcheck.checked) return;
+  const email = f.email.value.trim();
+  try {
+    const r = await sendMail("Newsletter-Anmeldung", { "E-Mail": email, Sprache: lang.toUpperCase() }, email);
+    if (r.fallback) {
+      window.location.href = `mailto:${SHOP.orderEmail}?subject=${encodeURIComponent("Newsletter-Anmeldung")}&body=${encodeURIComponent(email)}`;
+    } else {
+      $("#newsMsg").innerHTML = `<p class="msg ok" style="margin-top:10px">${t("news.ok")}</p>`;
+      f.reset();
+    }
+  } catch (err) {
+    $("#newsMsg").innerHTML = `<p class="msg err" style="margin-top:10px">${t("co.err")} ${SHOP.orderEmail}</p>`;
+  }
+});
+
 function renderAll() {
   applyI18n(lang);
   renderProducts();
   renderPriceTable();
+  renderSet();
   renderCart();
+  const active = $(".fopt.on");
+  $("#finderRes").textContent = active ? t("finder.res." + active.dataset.machine) : "";
 }
 renderAll();
 if (new URLSearchParams(location.search).get("cancel") === "1") {
-  toast(t("cancel.text"));
+  toast(t("cancel.text"), false);
   openCart();
 }

@@ -8,9 +8,11 @@
 export const SHOP = {
   name: "ROAST",
   currency: "CHF",
+  siteUrl: "https://roast-cafe.github.io/roast-shop/", // bei eigener Domain hier ändern, dann `node tools/seo.mjs`
   orderEmail: "roast@businesspiazza.ch",
   instagram: "roa_stcafe",
   shippingFee: 15.0,          // Versand pro Bestellung (CHF)
+  freeShippingFrom: null,     // z. B. 60 = Gratisversand ab CHF 60.–; null = nie gratis
   pickupAllowed: true,        // Abholung an der ESC La Neuveville
   vatNote: {
     de: "Preise in CHF inkl. 2,6 % MwSt.",
@@ -19,12 +21,13 @@ export const SHOP = {
 };
 
 // Varianten: gleiche Reihenfolge wie auf dem Bestellformular
+// grams / pieces = für den Grundpreis (CHF pro kg bzw. pro Kapsel)
 export const VARIANTS = [
-  { id: "bohnen-250",   type: "bohnen",   size: "250 g",      img: "250" },
-  { id: "bohnen-500",   type: "bohnen",   size: "500 g",      img: "500" },
-  { id: "gemahlen-250", type: "gemahlen", size: "250 g",      img: "250" },
-  { id: "gemahlen-500", type: "gemahlen", size: "500 g",      img: "500" },
-  { id: "kapseln-20",   type: "kapseln",  size: "20 Kapseln", img: "kapseln" },
+  { id: "bohnen-250",   type: "bohnen",   size: "250 g",      img: "250",     grams: 250 },
+  { id: "bohnen-500",   type: "bohnen",   size: "500 g",      img: "500",     grams: 500 },
+  { id: "gemahlen-250", type: "gemahlen", size: "250 g",      img: "250",     grams: 250 },
+  { id: "gemahlen-500", type: "gemahlen", size: "500 g",      img: "500",     grams: 500 },
+  { id: "kapseln-20",   type: "kapseln",  size: "20 Kapseln", img: "kapseln", pieces: 20 },
 ];
 
 // Preise aus dem offiziellen ROAST-Bestellformular (CHF)
@@ -68,3 +71,10 @@ export function findItem(skuId) {
 }
 
 export const MAX_QTY_PER_ITEM = 50;
+
+// Versandkosten für einen Warenwert (gleiche Regel im Shop und auf dem Server)
+export function shippingFor(subtotal, delivery) {
+  if (delivery === "pickup") return 0;
+  if (SHOP.freeShippingFrom != null && subtotal >= SHOP.freeShippingFrom) return 0;
+  return SHOP.shippingFee;
+}

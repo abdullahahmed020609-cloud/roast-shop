@@ -6,7 +6,7 @@
 // Benötigte Umgebungsvariable (Cloudflare → Settings → Variables and Secrets):
 //   STRIPE_SECRET_KEY = sk_live_...  (zum Testen: sk_test_...)
 
-import { SHOP, findItem, MAX_QTY_PER_ITEM } from "../../shared/products.js";
+import { findItem, MAX_QTY_PER_ITEM, shippingFor } from "../../shared/products.js";
 
 const json = (data, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
@@ -53,6 +53,9 @@ export async function onRequestPost({ request, env }) {
   p.set("metadata[delivery]", delivery);
   p.set("metadata[phone]", clean(c.phone, 40));
   p.set("metadata[note]", clean(c.note, 450));
+  if (c.gift) p.set("metadata[gift]", `ja${c.giftmsg ? ": " + clean(c.giftmsg, 300) : ""}`);
+  // Gutscheincodes, die im Stripe-Dashboard erstellt wurden (Product catalog → Coupons)
+  p.set("allow_promotion_codes", "true");
   p.set("payment_intent_data[description]", `ROAST Bestellung ${orderId}`);
   p.set("payment_intent_data[metadata][order_id]", orderId);
   p.set("payment_intent_data[receipt_email]", email);
@@ -67,10 +70,12 @@ export async function onRequestPost({ request, env }) {
     p.set(`line_items[${i}][price_data][product_data][metadata][sku]`, item.sku);
   });
 
+  const subtotal = lines.reduce((a, { item, qty }) => a + item.price * qty, 0);
   if (delivery === "ship") {
+    const fee = shippingFor(subtotal, "ship");
     p.set("shipping_options[0][shipping_rate_data][type]", "fixed_amount");
-    p.set("shipping_options[0][shipping_rate_data][display_name]", lang === "fr" ? "Envoi par la Poste" : "Versand per Post");
-    p.set("shipping_options[0][shipping_rate_data][fixed_amount][amount]", String(Math.round(SHOP.shippingFee * 100)));
+    p.set("shipping_options[0][shipping_rate_data][display_name]", fee === 0 ? (lang === "fr" ? "Livraison gratuite" : "Gratisversand") : (lang === "fr" ? "Envoi par la Poste" : "Versand per Post"));
+    p.set("shipping_options[0][shipping_rate_data][fixed_amount][amount]", String(Math.round(fee * 100)));
     p.set("shipping_options[0][shipping_rate_data][fixed_amount][currency]", "chf");
     p.set("payment_intent_data[shipping][name]", name);
     p.set("payment_intent_data[shipping][phone]", clean(c.phone, 40));
