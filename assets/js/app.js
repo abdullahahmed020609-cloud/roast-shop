@@ -42,7 +42,6 @@ function renderProducts() {
   box.innerHTML = "";
   for (const c of COFFEES) {
     state[c.id] ||= { type: "bohnen", size: "250", qty: 1 };
-    const minP = Math.min(...Object.values(c.prices));
     const el = document.createElement("article");
     el.className = "card";
     el.innerHTML = `
@@ -50,7 +49,7 @@ function renderProducts() {
       <div class="body">
         <h3>${c.name}</h3>
         <p class="desc">${t("coffee." + c.id)}</p>
-        <div class="price"><span data-price></span><small>${t("shop.from")} ${chf(minP)}</small></div>
+        <div class="price"><span data-price></span></div>
         <span class="unit" data-unit></span>
         <p class="opt-label">${t("shop.form")}</p>
         <div class="chips" data-types>
@@ -114,6 +113,7 @@ function renderPriceTable() {
   const head = `<thead><tr><th>${t("table.variant")}</th>${COFFEES.map((c) => `<th>${c.name}</th>`).join("")}</tr></thead>`;
   const rows = VARIANTS.map((v) => `<tr><td>${variantLabel(v)}</td>${COFFEES.map((c) => `<td>${c.prices[v.id].toFixed(2)}</td>`).join("")}</tr>`).join("");
   $("#priceTable").innerHTML = head + `<tbody>${rows}</tbody>`;
+  $("#plistM").innerHTML = COFFEES.map((c) => `<div><b>${c.name}</b>${VARIANTS.map((v) => `<p><span>${variantLabel(v)}</span><span>${c.prices[v.id].toFixed(2)}</span></p>`).join("")}</div>`).join("");
   $("#vatNote").textContent = SHOP.vatNote[lang];
   $("#shipNote").textContent = `${t("co.shipping")}: ${chf(SHOP.shippingFee)} / ${lang === "fr" ? "commande" : "Bestellung"} · ${t("co.pickup")}: ${t("co.free")}`;
 }

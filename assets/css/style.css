@@ -74,16 +74,17 @@ header.top{position:sticky;top:0;z-index:40;background:rgba(247,241,234,.92);bac
 .hero .actions{display:flex;flex-wrap:wrap;gap:12px;margin:28px 0 26px}
 .badges{display:flex;flex-wrap:wrap;gap:10px;list-style:none;padding:0;margin:0}
 .badges li{font:600 .8rem var(--head);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:.5em 1em;color:#eadccd}
-.hero-bags{position:relative;height:520px}
-.hero-bags img{position:absolute;bottom:0;filter:drop-shadow(0 30px 40px rgba(0,0,0,.55));transition:transform .4s}
-.hero-bags img:nth-child(1){left:2%;height:78%;transform:rotate(-8deg)}
-.hero-bags img:nth-child(2){left:24%;height:92%;z-index:2}
-.hero-bags img:nth-child(3){left:47%;height:86%;z-index:1;transform:rotate(4deg)}
-.hero-bags img:nth-child(4){left:68%;height:74%;transform:rotate(10deg)}
-.hero-bags:hover img:nth-child(2){transform:translateY(-8px)}
+.hero-bags{position:relative;height:500px;display:flex;align-items:flex-end;justify-content:center;gap:2%}
+.hero-bags::after{content:"";position:absolute;left:8%;right:8%;bottom:-18px;height:40px;background:radial-gradient(closest-side,rgba(0,0,0,.6),transparent);z-index:0}
+.hero-bags img{position:relative;z-index:1;width:auto;max-width:23%;object-fit:contain;filter:drop-shadow(0 24px 30px rgba(0,0,0,.5));transition:transform .35s ease}
+.hero-bags img:nth-child(1){height:84%}
+.hero-bags img:nth-child(2){height:96%}
+.hero-bags img:nth-child(3){height:90%}
+.hero-bags img:nth-child(4){height:80%}
+.hero-bags img:hover{transform:translateY(-10px)}
 @media (max-width:900px){
   .hero .wrap{grid-template-columns:1fr;min-height:0;text-align:left}
-  .hero-bags{height:260px;order:-1}
+  .hero-bags{height:250px;order:-1;margin-top:6px}
 }
 
 /* USP */
@@ -252,7 +253,7 @@ footer .fine{border-top:1px solid #2c201d;margin-top:40px;padding-top:20px;font-
 @media (max-width:520px){.member{padding:18px 6px}.member span{font-size:.68rem;letter-spacing:.02em}.avatar{width:56px;height:56px;font-size:1.3rem}.band{padding:34px 26px}section{padding:64px 0}}
 
 /* ---------- Erweiterungen ---------- */
-.unit{display:block;font:500 .78rem var(--body);color:var(--muted);margin:-12px 0 14px}
+.unit{display:block;font:500 .8rem var(--body);color:var(--muted);margin:-12px 0 16px}
 
 /* Finder */
 .finder{background:#fff;border:1px solid var(--line);border-radius:22px;padding:26px 28px;margin-bottom:30px;display:grid;grid-template-columns:1fr 1.6fr;gap:24px;align-items:center}
@@ -317,3 +318,35 @@ footer .fine{border-top:1px solid #2c201d;margin-top:40px;padding-top:20px;font-
 @media (min-width:861px){.sticky-cart{display:none!important}}
 @keyframes bump{50%{transform:scale(1.18)}}
 .cart-btn.bump{animation:bump .35s}
+
+/* ---------- Korrekturen nach Review ---------- */
+.set-buy .btn{white-space:nowrap}
+.plist-m{display:none}
+@media (max-width:860px){
+  .nav{gap:10px}
+  .lang{margin-left:auto}
+  .burger{margin-left:0}
+}
+@media (max-width:640px){
+  .brand span{letter-spacing:.18em;font-size:1rem}
+  .brand img{width:34px;height:34px}
+  .usp{padding:44px 0}
+  .usp .grid{grid-template-columns:1fr 1fr;gap:22px 16px}
+  .usp h3{font-size:.95rem}
+  .usp p{font-size:.85rem}
+  .usp .ic{width:40px;height:40px;margin-bottom:10px}
+  .card .pic{min-height:230px}
+  .card .body{padding:20px 18px}
+  .pricelist{padding:22px 18px}
+  .pricelist table{display:none}
+  .plist-m{display:grid;gap:14px;margin-top:6px}
+  .plist-m div{border-bottom:1px solid var(--line);padding-bottom:12px}
+  .plist-m b{font-family:var(--head);display:block;margin-bottom:6px}
+  .plist-m p{display:flex;justify-content:space-between;margin:2px 0;font-size:.9rem;font-variant-numeric:tabular-nums}
+  .hero h1{font-size:2.5rem}
+  .set{padding:22px 18px}
+  .set-buy{gap:12px}
+  .set-buy .btn{flex:1}
+  .finder{padding:22px 18px}
+  .sec-head{margin-bottom:28px}
+}
